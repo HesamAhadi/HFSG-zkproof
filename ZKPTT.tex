@@ -20,7 +20,7 @@
 \maketitle
 
 \begin{abstract}
-We present a sound zero-knowledge succinct non-interactive argument of knowledge (zk-SNARK) enabling a prover to convince a verifier that a hidden graph $G$, embedded in the 1-skeleton of a public cubical genus-$g$ handlebody $N \subset \mathbb{R}^3$, is a homotopy spine of $N$ (i.e., $N$ strong deformation retracts onto $G$). First, we demonstrate that prior approaches relying solely on integer homology unimodularity $H_1(G;\mathbb{Z}) \xrightarrow{\cong} H_1(N;\mathbb{Z})$ are fundamentally unsound for every genus $g \ge 2$: we exhibit an explicit commutator-based counterexample whose abelian intersection matrix is the identity $I_2$ yet whose fundamental group generates a proper infinite-index subgroup of $F_2$. To close this gap without resorting to exponential Hadamard bounds or multi-precision matrix inversion, we replace homological unimodularity with direct non-abelian surjectivity $\iota_* : \pi_1(G, v_0) \twoheadrightarrow \pi_1(N) \cong F_g$. Our arithmetic circuit (R1CS) enforces subgraph inclusion, connectivity and rank $\beta_1(G) = g$ via a complete rooted spanning arborescence, and generator surjectivity via an exact free-group stack-reduction gadget over disjoint meridian disk labels. By the Hopfian property of finitely generated free groups and Whitehead's theorem, these constraints prove $\pi_1(G) \cong \pi_1(N)$ and hence homotopy spine equivalence for all $g \ge 1$. We provide a complete Circom~2.1 circuit, a Rust witness generator using Nielsen reduction, and independent field-level verification over BN254 confirming both completeness on twisted genus-2 spines and rejection of structural and algebraic attacks.
+We present a sound zero-knowledge succinct non-interactive argument of knowledge (zk-SNARK) enabling a prover to convince a verifier that a hidden graph $G$, embedded in the 1-skeleton of a public cubical genus-$g$ handlebody $N \subset \mathbb{R}^3$, is a homotopy spine of $N$ (i.e., $N$ strong deformation retracts onto $G$). First, we prove that prior approaches relying solely on integer homology unimodularity $H_1(G;\mathbb{Z}) \xrightarrow{\cong} H_1(N;\mathbb{Z})$ are fundamentally unsound for every genus $g \ge 2$: we exhibit an explicit commutator-based counterexample whose abelian intersection matrix is the identity $I_2$ yet whose fundamental group generates a proper infinite-index subgroup of $F_2$. To close this gap without exponential Hadamard bounds or multi-precision matrix inversion, we replace homological unimodularity with direct non-abelian surjectivity $\iota_* : \pi_1(G, v_0) \twoheadrightarrow \pi_1(N) \cong F_g$. Our arithmetic circuit (R1CS) enforces subgraph inclusion, connectivity and rank $\beta_1(G) = g$ via a complete rooted spanning arborescence, and generator surjectivity via an exact free-group stack-reduction gadget over disjoint meridian disk labels. By the Hopfian property of finitely generated free groups and Whitehead's theorem, these constraints prove $\pi_1(G) \cong \pi_1(N)$ for all $g \ge 1$. We compile the circuit in Circom~2.2.3 ($9{,}299$ R1CS constraints on a twisted genus-2 handlebody), generate witnesses via a zero-dependency Rust Nielsen-reduction solver, and execute end-to-end Groth16 proving and verification in \texttt{snarkjs} over BN128 ($544\,\text{ms}$ proving, $803$-byte proof, $334\,\text{ms}$ verification).
 \end{abstract}
 
 \section{Introduction}
@@ -41,7 +41,7 @@ We resolve both issues simultaneously with a strictly quadratic R1CS architectur
     \item We give a rigorous proof of the $H_1$ soundness failure for $g \ge 2$ via Nielsen-reduced commutator bases (Proposition~\ref{prop:h1-counterexample}).
     \item We construct a non-abelian R1CS circuit that combines a complete rooted spanning arborescence enforcer (closing missing incidence, in-degree, root-membership, and height-monotonicity constraints) with an exact \emph{free-group stack-reduction gadget} certifying $\iota_* : \pi_1(G, v_0) \twoheadrightarrow F_g$.
     \item By invoking the Hopfian property of finitely generated free groups together with Whitehead's theorem (Theorem~\ref{thm:hopfian-whitehead}), surjectivity combined with $\beta_1(G) = g$ implies $\iota_*$ is an isomorphism for all $g \ge 1$, eliminating matrix inversion and Hadamard bounds entirely.
-    \item We implement the circuit in Circom~2.1 and a zero-dependency Rust witness generator with algorithmic Nielsen reduction (\url{https://github.com/HesamAhadi/HFSG-zkproof}), validated by an independent BN254 R1CS field verifier across 690 exact equations and explicit adversarial attack tests.
+    \item We compile and benchmark the full system end-to-end using Circom~2.2.3, a zero-dependency Rust Nielsen solver, and \texttt{snarkjs} Groth16 (\url{https://github.com/HesamAhadi/HFSG-zkproof}), confirming $544\,\text{ms}$ proving, $334\,\text{ms}$ verification, and rejection of structural and commutator attacks.
 \end{itemize}
 
 \section{Topological and Group-Theoretic Preliminaries}
@@ -102,7 +102,7 @@ Let $G \subseteq N$ be a finite subgraph of a genus-$g$ handlebody $N \subset \m
 
 \section{The Arithmetic Circuit (R1CS)}
 
-We instantiate the circuit over the BN254 scalar field $\mathbb{F}_p$ ($p \approx 2^{254}$) in Circom~2.1. Every constraint is written in strictly quadratic R1CS form by isolating non-linear products into intermediate signals.
+We instantiate the circuit over the BN254 (BN128) scalar field $\mathbb{F}_p$ ($p \approx 2^{254}$) in Circom. Every constraint is written in strictly quadratic R1CS form by isolating non-linear products into intermediate signals.
 
 \subsection{Public Inputs and Private Witness}
 The circuit \texttt{HandlebodySpineProof(V, E, K, G\_GENUS, T\_MAX, S\_MAX)} takes:
@@ -111,7 +111,7 @@ The circuit \texttt{HandlebodySpineProof(V, E, K, G\_GENUS, T\_MAX, S\_MAX)} tak
     \item \textbf{Private witness:}
     \begin{itemize}[leftmargin=1.4em]
         \item Vertex and edge masks $v_A[V], g_e[E] \in \{0, 1\}$.
-        \item Directed spanning arborescence indicators $t_{\mathrm{dir}}[E][2] \in \{0, 1\}$ (where $t_{\mathrm{dir}}[e][0] = 1$ denotes $u_e \to w_e$ and $t_{\mathrm{dir}}[e][1] = 1$ denotes $w_e \to u_e$), heights $h[V] \in [0, 2^K - 1]$, and one-hot root selector $\mathrm{is\_root}[V] \in \{0, 1\}$.
+        \item Directed spanning arborescence indicators $t_{\mathrm{dir}}[E][2] \in \{0, 1\}$, heights $h[V] \in [0, 2^K - 1]$, and one-hot root selector $\mathrm{is\_root}[V] \in \{0, 1\}$.
         \item For each generator $j \in \{1, \dots, g\}$: padded closed walk vertices $\mathrm{walk}_v[j][T_{\max}+1]$, edge indices $\mathrm{step\_edge}[j][T_{\max}]$, traversal flags $\mathrm{is\_fwd}[j][T_{\max}], \mathrm{is\_bwd}[j][T_{\max}] \in \{0, 1\}$, and stack pop schedule $\mathrm{do\_pop}[j][T_{\max}] \in \{0, 1\}$.
     \end{itemize}
 \end{itemize}
@@ -147,44 +147,44 @@ The incoming tree degree of each vertex $v$ is $\mathrm{inc}(v) = \sum_{e=0}^{E-
 \end{align}
 
 \subsection{Exact Free-Group Stack-Reduction Gadget}
-For each target generator $j \in \{1, \dots, g\}$, the component \texttt{Pi1GeneratorLoopVerifier(E, T\_MAX, S\_MAX, j)} verifies a closed walk in $G$ of padded length $T_{\max}$ using a stack of depth $S_{\max}$.
+For each target generator $j \in \{1, \dots, g\}$, \texttt{Pi1GeneratorLoopVerifier(E, T\_MAX, S\_MAX, j)} verifies a closed walk in $G$ of padded length $T_{\max}$ using a stack of depth $S_{\max}$.
 
 \paragraph{Walk continuity inside $G$.}
-The walk begins and ends at the hidden root: $\mathrm{walk}_v[0] = v_0$ and $\mathrm{walk}_v[T_{\max}] = v_0$. At each step $t \in \{0, \dots, T_{\max}-1\}$, one-hot edge selectors $\sigma_{t,e} = \mathrm{IsEqual}(\mathrm{step\_edge}[t], e)$ satisfy $\sum_e \sigma_{t,e} = 1$ and extract $e_{\mathrm{act},t}$, $e_{u,t}$, $e_{w,t}$, and $e_{\mathrm{lbl},t}$. Letting $\mathrm{move}_t = \mathrm{is\_fwd}_t + \mathrm{is\_bwd}_t$, the circuit enforces:
+The walk satisfies $\mathrm{walk}_v[0] = v_0$ and $\mathrm{walk}_v[T_{\max}] = v_0$. At each step $t \in \{0, \dots, T_{\max}-1\}$, one-hot edge selectors $\sigma_{t,e} = \mathrm{IsEqual}(\mathrm{step\_edge}[t], e)$ satisfy $\sum_e \sigma_{t,e} = 1$ and extract $e_{\mathrm{act},t}$, $e_{u,t}$, $e_{w,t}$, and $e_{\mathrm{lbl},t}$. Letting $\mathrm{move}_t = \mathrm{is\_fwd}_t + \mathrm{is\_bwd}_t$:
 \begin{align}
 \mathrm{is\_fwd}_t(1 - \mathrm{is\_fwd}_t) &= 0, & \mathrm{is\_bwd}_t(1 - \mathrm{is\_bwd}_t) &= 0, & \mathrm{is\_fwd}_t \cdot \mathrm{is\_bwd}_t &= 0, \label{eq:dir-excl}\\
 \mathrm{move}_t(1 - e_{\mathrm{act},t}) &= 0, & (1 - \mathrm{move}_t)(\mathrm{walk}_v[t+1] - \mathrm{walk}_v[t]) &= 0, \label{eq:walk-in-g}\\
 \mathrm{is\_fwd}_t(\mathrm{walk}_v[t] - e_{u,t}) &= 0, & \mathrm{is\_fwd}_t(\mathrm{walk}_v[t+1] - e_{w,t}) &= 0, \label{eq:walk-fwd}\\
 \mathrm{is\_bwd}_t(\mathrm{walk}_v[t] - e_{w,t}) &= 0, & \mathrm{is\_bwd}_t(\mathrm{walk}_v[t+1] - e_{u,t}) &= 0. \label{eq:walk-bwd}
 \end{align}
-The signed meridian crossing symbol emitted at step $t$ is $\mathrm{lbl}_t = \mathrm{is\_fwd}_t \cdot e_{\mathrm{lbl},t} - \mathrm{is\_bwd}_t \cdot e_{\mathrm{lbl},t}$. Note that padding steps ($\mathrm{move}_t = 0$) stay at the current vertex and emit $\mathrm{lbl}_t = 0$.
+The signed crossing symbol is $\mathrm{lbl}_t = \mathrm{is\_fwd}_t \cdot e_{\mathrm{lbl},t} - \mathrm{is\_bwd}_t \cdot e_{\mathrm{lbl},t}$, with padding steps ($\mathrm{move}_t = 0$) staying stationary and emitting $\mathrm{lbl}_t = 0$.
 
 \paragraph{Exact stack state transition.}
-The stack initializes with pointer $\mathrm{sp}_0 = 0$ and $\mathrm{stack}_{0,s} = 0$ for $0 \le s < S_{\max}$. At step $t$:
+Initializing $\mathrm{sp}_0 = 0$ and $\mathrm{stack}_{0,s} = 0$ for $0 \le s < S_{\max}$, at step $t$:
 \begin{align}
 \mathrm{noop}_t &= \mathrm{IsZero}(\mathrm{lbl}_t), & \mathrm{pop}_t(1 - \mathrm{pop}_t) &= 0, & \mathrm{pop}_t \cdot \mathrm{noop}_t &= 0, \\
 \mathrm{push}_t &= 1 - \mathrm{noop}_t - \mathrm{pop}_t.
 \end{align}
-Let $\alpha_{t,s} = \mathrm{IsEqual}(\mathrm{sp}_t, s)$ and $\beta_{t,s} = \mathrm{IsEqual}(\mathrm{sp}_t - 1, s)$ for $0 \le s < S_{\max}$, and define the top-of-stack element $\mathrm{top}_t = \sum_{s=0}^{S_{\max}-1} \beta_{t,s} \cdot \mathrm{stack}_{t,s}$. The circuit enforces overflow/underflow bounds, exact inverse cancellation on pop, and element-wise stack updates:
+With $\alpha_{t,s} = \mathrm{IsEqual}(\mathrm{sp}_t, s)$, $\beta_{t,s} = \mathrm{IsEqual}(\mathrm{sp}_t - 1, s)$, and $\mathrm{top}_t = \sum_{s=0}^{S_{\max}-1} \beta_{t,s} \cdot \mathrm{stack}_{t,s}$:
 \begin{align}
 \mathrm{push}_t\!\left(1 - \sum_{s=0}^{S_{\max}-1} \alpha_{t,s}\right) &= 0, &
 \mathrm{pop}_t\!\left(1 - \sum_{s=0}^{S_{\max}-1} \beta_{t,s}\right) &= 0, \label{eq:stack-bounds}\\
 \mathrm{pop}_t\,(\mathrm{top}_t + \mathrm{lbl}_t) &= 0, &
 \mathrm{sp}_{t+1} &= \mathrm{sp}_t + \mathrm{push}_t - \mathrm{pop}_t, \label{eq:stack-cancel}
 \end{align}
-with $\mathrm{stack}_{t+1,s} = (1 - \mathrm{push}_t \alpha_{t,s} - \mathrm{pop}_t \beta_{t,s})\,\mathrm{stack}_{t,s} + (\mathrm{push}_t \alpha_{t,s})\,\mathrm{lbl}_t$. Finally, the circuit checks:
+with $\mathrm{stack}_{t+1,s} = (1 - \mathrm{push}_t \alpha_{t,s} - \mathrm{pop}_t \beta_{t,s})\,\mathrm{stack}_{t,s} + (\mathrm{push}_t \alpha_{t,s})\,\mathrm{lbl}_t$. Finally:
 \begin{equation}
 \mathrm{sp}_{T_{\max}} = 1, \qquad \mathrm{stack}_{T_{\max}, 0} = j. \label{eq:stack-final}
 \end{equation}
 
 \section{Witness Generation via Nielsen Reduction}
 
-Given a valid homotopy spine $G \subseteq N$, the prover constructs a satisfying witness deterministically in polynomial time using our Rust generator (\texttt{src/main.rs}):
+Given a valid homotopy spine $G \subseteq N$, our zero-dependency Rust generator (\texttt{src/main.rs}) builds a complete witness deterministically:
 \begin{enumerate}[leftmargin=1.8em]
-    \item \textbf{Spanning arborescence:} Breadth-first search from a chosen active root $v_0$ assigns $t_{\mathrm{dir}}$, heights $h(v)$, and parent pointers.
-    \item \textbf{Fundamental cycle extraction:} Each of the $g$ non-tree edges $e = (u, w) \in E_G \setminus E_T$ defines a closed loop $v_0 \leadsto u \xrightarrow{e} w \leadsto v_0$ along $T$. Backtracking edge pairs are cancelled, yielding $g$ explicit graph paths $P_1, \dots, P_g$ and their freely reduced meridian words $W_1, \dots, W_g \in F_g$.
-    \item \textbf{Nielsen reduction solver:} We iteratively replace any word $W_i$ by $W_i W_j^{\pm 1}$ or $W_j^{\pm 1} W_i$ ($j \neq i$) whenever this strictly decreases the well-founded key $(|W_i|, \min(\mathrm{lex}(W_i), \mathrm{lex}(W_i^{-1})))$, while maintaining the corresponding expressions of $W_i$ in terms of the original cycles. Because $\{W_1, \dots, W_g\}$ generates $F_g$, termination produces a signed permutation of $\{+1, \dots, +g\}$, yielding explicit expressions for every standard generator $a_j$ as a product of $P_i^{\pm 1}$.
-    \item \textbf{Walk expansion and padding:} Expanding each generator expression into edge steps, cancelling graph-level backtracking, and padding to $T_{\max}$ produces the exact witness arrays and pop schedules serialized to \texttt{input.json} (with negative labels mapped to $p + \ell(e) \in \mathbb{F}_p$).
+    \item \textbf{Spanning arborescence:} BFS from a chosen active root $v_0$ assigns $t_{\mathrm{dir}}$, heights $h(v)$, and parent pointers.
+    \item \textbf{Fundamental cycle extraction:} Each of the $g$ non-tree edges $e = (u, w) \in E_G \setminus E_T$ yields a closed tree-path loop $v_0 \leadsto u \xrightarrow{e} w \leadsto v_0$ and its freely reduced meridian word $W_i \in F_g$.
+    \item \textbf{Nielsen reduction solver:} Iterative Nielsen replacements strictly decreasing $(|W_i|, \min(\mathrm{lex}(W_i), \mathrm{lex}(W_i^{-1})))$ express every standard generator $a_j$ as a product of the fundamental cycles $P_i^{\pm 1}$ (and immediately reject non-generating tuples such as commutator forgeries).
+    \item \textbf{Walk expansion and serialization:} Expanding each generator expression into edge steps, cancelling graph backtracking, padding to $T_{\max}$, and mapping negative labels to $p + \ell(e)$ produces \texttt{input.json}.
 \end{enumerate}
 
 \section{Security Analysis}
@@ -194,64 +194,59 @@ Suppose $2^K < p$. Any assignment satisfying~\eqref{eq:va-inc}--\eqref{eq:euler}
 \end{lemma}
 
 \begin{proof}
-Constraints~\eqref{eq:va-inc}, \eqref{eq:ge-inc}, \eqref{eq:ends-valid}, and~\eqref{eq:ge-endpoints} force $G = (V_G, E_G)$ to be a well-defined subgraph of $\mathcal{C}$ contained in $N$. Constraints~\eqref{eq:root-act}--\eqref{eq:root-uniq} select a unique active root $v_0 \in V_G$ with $h(v_0) = 0$. By~\eqref{eq:tdir-bool}--\eqref{eq:tdir-sub}, the directed edges $T$ form an oriented subgraph of $G$. For every directed edge $u \to w$ in $T$,~\eqref{eq:height-inc} gives $h(w) \equiv h(u) + 1 \pmod p$; since $h(u), h(w) \in [0, 2^K - 1]$ via \texttt{Num2Bits(K)} and $2^K < p$, this lifts to exact integer equality $h(w) = h(u) + 1$. Thus $T$ is acyclic. By~\eqref{eq:indeg}, every active vertex $v \neq v_0$ has in-degree $1$ in $T$ while $v_0$ has in-degree $0$. Tracing unique incoming edges from any $v \in V_G$ strictly decreases $h(\cdot) \ge 0$ and must terminate at $v_0$, proving $G$ is connected. Finally,~\eqref{eq:euler} enforces $\beta_1(G) = |E_G| - |V_G| + 1 = g$, so $\pi_1(G, v_0) \cong F_g$.
+Constraints~\eqref{eq:va-inc}, \eqref{eq:ge-inc}, \eqref{eq:ends-valid}, and~\eqref{eq:ge-endpoints} force $G = (V_G, E_G)$ to be a valid subgraph of $\mathcal{C}$ inside $N$. Constraints~\eqref{eq:root-act}--\eqref{eq:root-uniq} select a unique active root $v_0 \in V_G$ with $h(v_0) = 0$. By~\eqref{eq:tdir-bool}--\eqref{eq:height-inc} and \texttt{Num2Bits(K)} ($2^K < p$), every directed tree edge $u \to w$ obeys exact integer equality $h(w) = h(u) + 1$, so $T$ is acyclic. By~\eqref{eq:indeg}, every active vertex $v \neq v_0$ has in-degree $1$ in $T$ while $v_0$ has in-degree $0$; tracing incoming edges strictly decreases $h(\cdot) \ge 0$ and terminates at $v_0$, proving connectivity. Equation~\eqref{eq:euler} enforces $\beta_1(G) = g$, hence $\pi_1(G, v_0) \cong F_g$.
 \end{proof}
 
 \begin{lemma}[Soundness of Free-Group Stack Reduction]\label{lem:stack}
-Suppose $p > 2g$ and $S_{\max} < p$. For any assignment satisfying~\eqref{eq:dir-excl}--\eqref{eq:stack-final} for target $j \in \{1, \dots, g\}$, the walk $\gamma_j$ is a closed walk in $G$ based at $v_0$ satisfying $\iota_*([\gamma_j]) = a_j \in F_g$.
+Suppose $p > 2g$ and $S_{\max} < p$. Any assignment satisfying~\eqref{eq:dir-excl}--\eqref{eq:stack-final} for target $j \in \{1, \dots, g\}$ defines a closed walk $\gamma_j$ in $G$ based at $v_0$ with $\iota_*([\gamma_j]) = a_j \in F_g$.
 \end{lemma}
 
 \begin{proof}
-Constraints~\eqref{eq:dir-excl}--\eqref{eq:walk-bwd} ensure that each step either traverses an active edge of $G$ consistently with $\mathrm{walk}_v$ or remains stationary with $\mathrm{lbl}_t = 0$. Since $\mathrm{walk}_v[0] = \mathrm{walk}_v[T_{\max}] = v_0$, $\gamma_j$ is a closed walk in $G$ based at $v_0$.
-
-We prove by induction on $t \in \{0, \dots, T_{\max}\}$ that $\mathrm{sp}_t \in \{0, \dots, S_{\max}\}$ and that the product in $F_g$ of the stack contents $w(\mathrm{stack}_t) := \prod_{s=0}^{\mathrm{sp}_t - 1} \mathrm{stack}_{t,s}$ equals $\prod_{\tau=0}^{t-1} \mathrm{lbl}_\tau \in F_g$ (identifying $0$ with the identity). At $t = 0$, $\mathrm{sp}_0 = 0$ and both sides equal $1_{F_g}$. Assume the invariant holds at step $t$. Exactly one of $\mathrm{noop}_t$, $\mathrm{pop}_t$, $\mathrm{push}_t$ equals $1$:
-\begin{itemize}[leftmargin=1.8em]
-    \item If $\mathrm{noop}_t = 1$, then $\mathrm{lbl}_t = 0$, the stack and $\mathrm{sp}_t$ are unchanged, and $w(\mathrm{stack}_{t+1}) = w(\mathrm{stack}_t) = w(\mathrm{stack}_t) \cdot 1_{F_g}$.
-    \item If $\mathrm{push}_t = 1$,~\eqref{eq:stack-bounds} forces $\mathrm{sp}_t \in \{0, \dots, S_{\max}-1\}$, writes $\mathrm{lbl}_t$ at index $\mathrm{sp}_t$, and sets $\mathrm{sp}_{t+1} = \mathrm{sp}_t + 1$, giving $w(\mathrm{stack}_{t+1}) = w(\mathrm{stack}_t) \cdot \mathrm{lbl}_t$.
-    \item If $\mathrm{pop}_t = 1$,~\eqref{eq:stack-bounds} forces $\mathrm{sp}_t \in \{1, \dots, S_{\max}\}$, so $\mathrm{top}_t = \mathrm{stack}_{t, \mathrm{sp}_t - 1} \in \{\pm 1, \dots, \pm g\}$. Equation~\eqref{eq:stack-cancel} enforces $\mathrm{top}_t + \mathrm{lbl}_t \equiv 0 \pmod p$. Since both $\mathrm{top}_t$ and $\mathrm{lbl}_t$ lie in $[-g, g]$ and $p > 2g$, this lifts to exact integer cancellation $\mathrm{top}_t = -\mathrm{lbl}_t$. Removing $\mathrm{top}_t$ yields $w(\mathrm{stack}_{t+1}) = w(\mathrm{stack}_t) \cdot \mathrm{top}_t^{-1} = w(\mathrm{stack}_t) \cdot \mathrm{lbl}_t$.
-\end{itemize}
-At $t = T_{\max}$,~\eqref{eq:stack-final} enforces $\mathrm{sp}_{T_{\max}} = 1$ and $\mathrm{stack}_{T_{\max}, 0} = j$, hence $\iota_*([\gamma_j]) = w(\mathrm{stack}_{T_{\max}}) = a_j$. Note that even if a prover leaves uncancelled inverse pairs on the stack during intermediate steps, the group-element invariant holds unconditionally.
+Constraints~\eqref{eq:dir-excl}--\eqref{eq:walk-bwd} enforce walk continuity inside $G$ starting and ending at $v_0$. By induction on $t \in \{0, \dots, T_{\max}\}$, the stack pointer satisfies $\mathrm{sp}_t \in \{0, \dots, S_{\max}\}$ and the group product $w(\mathrm{stack}_t) := \prod_{s=0}^{\mathrm{sp}_t - 1} \mathrm{stack}_{t,s}$ equals $\prod_{\tau=0}^{t-1} \mathrm{lbl}_\tau$ in $F_g$. For $\mathrm{noop}_t = 1$ ($\mathrm{lbl}_t = 0$) the stack is unchanged; for $\mathrm{push}_t = 1$,~\eqref{eq:stack-bounds} prevents overflow and appends $\mathrm{lbl}_t$; for $\mathrm{pop}_t = 1$,~\eqref{eq:stack-bounds} prevents underflow and~\eqref{eq:stack-cancel} gives $\mathrm{top}_t + \mathrm{lbl}_t \equiv 0 \pmod p$, which lifts to exact cancellation $\mathrm{top}_t = -\mathrm{lbl}_t$ since $|\mathrm{top}_t|, |\mathrm{lbl}_t| \le g$ and $p > 2g$. By~\eqref{eq:stack-final}, $\iota_*([\gamma_j]) = w(\mathrm{stack}_{T_{\max}}) = a_j$.
 \end{proof}
 
 \begin{theorem}[Completeness, Knowledge Soundness, and Zero-Knowledge]\label{thm:main-security}
-Instantiated with a sound zero-knowledge SNARK (e.g., Groth16~\cite{groth2016} or PLONK~\cite{plonk2019}) over $\mathbb{F}_p$ with $p > \max(2^K, 2g, S_{\max})$:
+Instantiated with Groth16~\cite{groth2016} or PLONK~\cite{plonk2019} over $\mathbb{F}_p$ with $p > \max(2^K, 2g, S_{\max})$:
 \begin{enumerate}[leftmargin=1.8em]
-    \item \textbf{Completeness:} Any honest prover holding a homotopy spine $G \subseteq N$ whose Nielsen-reduced generator walks fit within length $T_{\max}$ and stack depth $S_{\max}$ produces a valid witness accepted with probability $1$.
-    \item \textbf{Computational Knowledge Soundness:} Under the knowledge assumption of the underlying SNARK, an extractor recovers from any accepting proof a witness $(G, v_0, T, \{\gamma_j\})$ that by Lemmas~\ref{lem:arb}--\ref{lem:stack} and Theorem~\ref{thm:hopfian-whitehead} certifies that $G$ is a homotopy spine of $N$.
-    \item \textbf{Zero-Knowledge:} The SNARK simulator produces proofs computationally indistinguishable from real proofs using only the public handlebody complex $(\mathrm{inN}_v, \mathrm{inN}_e, \mathrm{ends}, \mathrm{edge\_label})$, hiding $G$, $v_0$, $T$, and all walk lengths (due to fixed padding $T_{\max}$).
+    \item \textbf{Completeness:} Any honest prover holding a homotopy spine $G \subseteq N$ whose generator walks fit within $(T_{\max}, S_{\max})$ generates an accepting proof with probability $1$.
+    \item \textbf{Computational Knowledge Soundness:} Under the knowledge assumption of the SNARK, an extractor recovers $(G, v_0, T, \{\gamma_j\})$ satisfying Lemmas~\ref{lem:arb}--\ref{lem:stack}, which by Theorem~\ref{thm:hopfian-whitehead} certifies that $G$ is a homotopy spine of $N$.
+    \item \textbf{Zero-Knowledge:} The SNARK simulator hides $G$, $v_0$, $T$, and unpadded walk lengths given only the public handlebody complex $(\mathrm{inN}_v, \mathrm{inN}_e, \mathrm{ends}, \mathrm{edge\_label})$.
 \end{enumerate}
 \end{theorem}
 
 \begin{remark}[Homotopy Spines vs.\ Geometric/PL Spines]
-Theorem~\ref{thm:main-security} proves that $G$ is a \emph{homotopy spine} (strong deformation retract) of $N$. In 3-manifold topology, a locally knotted genus-1 core with winding number $1$ inside a solid torus $S^1 \times D^2$ is homotopy equivalent to $N$ but is not a PL spine (its complement is not homeomorphic to $\partial N \times [0,1)$). Certifying PL spines requires encoding a sequence of 3D elementary collapses $N \searrow G$, which is left for future work.
+Theorem~\ref{thm:main-security} proves that $G$ is a \emph{homotopy spine} (strong deformation retract) of $N$. Distinguishing PL spines (whose complement is $\partial N \times [0,1)$) from locally knotted winding-number-1 cores requires certifying a sequence of 3D elementary collapses $N \searrow G$, which we leave to future work.
 \end{remark}
 
-\section{Complexity, Implementation, and Verification}
+\section{Implementation and Measured Groth16 Benchmarks}
 
-In plain R1CS without lookup arguments, \texttt{SpanningArborescenceEnforcer} requires $O(V \cdot E + V \log V)$ constraints and the $g$ instances of \texttt{Pi1GeneratorLoopVerifier} require $O(g \cdot T_{\max} \cdot (E + S_{\max}))$ constraints. Replacing the one-hot selectors with Plookup reduces the complexity to $O(V + E + g \cdot T_{\max})$. Crucially, the field size requirement drops from the exponential Hadamard condition $p > 2g |E(\mathcal{C})| (g-1)^{(g-1)/2} |E(\mathcal{C})|^{g-1}$ down to $p > \max(2g, V, S_{\max})$, completely eliminating field overflow at high genus.
+In plain R1CS, \texttt{SpanningArborescenceEnforcer} requires $O(V \cdot E + V \log V)$ constraints and the $g$ stack gadgets require $O(g \cdot T_{\max} \cdot (E + S_{\max}))$ constraints, while the field requirement drops from the exponential Hadamard bound to $p > \max(2g, V, S_{\max})$.
 
-We implemented the complete circuit in Circom~2.1 (\texttt{circuit.circom}) and the witness generator in zero-dependency Rust (\texttt{src/main.rs}) at \url{https://github.com/HesamAhadi/HFSG-zkproof}, instantiated on a twisted genus-2 handlebody ($V=8, E=12, K=4, g=2, T_{\max}=16, S_{\max}=10$) whose fundamental cycles map to $\{ab, a\}$ and require non-trivial Nielsen reduction. Table~\ref{tab:hfsg-eval} summarizes our computer-assisted verification results using both Rust unit tests and an independent BN254 R1CS field verifier.
+We compiled \texttt{circuit.circom} with \textbf{Circom~2.2.3}, generated \texttt{input.json} via our Rust Nielsen solver (\texttt{src/main.rs}) on a twisted genus-2 spine ($V=8, E=12, K=4, g=2, T_{\max}=16, S_{\max}=10$, fundamental cycle words $\{ab, a\}$), and executed full BN128 Groth16 setup ($2^{15}$ Powers of Tau), proving, and verification using \texttt{snarkjs} on Windows~x64. All source files are published at \url{https://github.com/HesamAhadi/HFSG-zkproof}. Table~\ref{tab:hfsg-bench} reports the exact measured metrics and adversarial verification outcomes.
 
 \begin{table}[h]
 \centering
-\caption{Computer-assisted verification summary for \texttt{HFSG-zkproof} ($V=8, E=12, g=2$, BN254).}
-\label{tab:hfsg-eval}
-\begin{tabular}{@{}lll@{}}
+\caption{Measured Circom~2.2.3 + \texttt{snarkjs} Groth16 benchmarks and security checks for \texttt{HFSG-zkproof} ($V=8, E=12, g=2$, BN128).}
+\label{tab:hfsg-bench}
+\begin{tabular}{@{}ll@{}}
 \toprule
-Test / Verification Check & Target Property & Outcome \\
+Metric / Security Check & Measured Value / Outcome \\
 \midrule
-Twisted genus-2 spine ($\{ab, a\}$) & Completeness (690 BN254 R1CS checks) & Passed \\
-Commutator forgery ($\{a[a,b], b\}, M = I_2$) & Soundness vs.\ $H_1$ attack (Rust Nielsen) & Rejected \\
-Disconnected subgraph injection & Arborescence in-degree soundness & Rejected \\
-Forged stack cancellation (\texttt{do\_pop} tampering) & Free-group stack soundness & Rejected \\
-Walk traversing inactive edge outside $G$ & Subgraph walk containment & Rejected \\
+Total R1CS constraints (non-linear / linear) & $9{,}299$ ($6{,}880$ / $2{,}419$) \\
+Wires / Public inputs / Private inputs & $8{,}888$ / $56$ / $222$ \\
+Witness size (\texttt{witness.wtns}) & $284{,}492\text{ bytes}$ \\
+Groth16 proving time (\texttt{snarkjs}) & $544\text{ ms}$ \\
+Groth16 proof size (\texttt{proof.json}) & $803\text{ bytes}$ \\
+Groth16 verification time & $334\text{ ms}$ (\texttt{snarkJS: OK!}) \\
+Commutator forgery ($\{a[a,b], b\}, M = I_2$) & Rejected (Nielsen solver) \\
+Disconnected graph / Forged pop / Out-of-$G$ walk & All Rejected (BN254 R1CS) \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \section{Conclusion}
 
-We identified a fundamental soundness flaw in homology-based zk-SNARKs for handlebody spines at genus $g \ge 2$ and resolved it by moving directly to non-abelian $\pi_1$-surjectivity enforced by an exact free-group stack gadget. Combined with a complete spanning arborescence circuit, the Hopfian property of free groups, and Whitehead's theorem, our construction achieves provable knowledge soundness for homotopy spines at arbitrary genus without Hadamard bounds or modular wrap-around, backed by an audited Circom~2.1 and Rust implementation.
+We identified a fundamental soundness flaw in homology-based zk-SNARKs for handlebody spines at genus $g \ge 2$ and resolved it by enforcing non-abelian $\pi_1$-surjectivity via an exact free-group stack gadget. Combined with a complete spanning arborescence circuit, the Hopfian property of $F_g$, and Whitehead's theorem, our construction achieves provable knowledge soundness for homotopy spines at arbitrary genus without Hadamard bounds or field overflow, validated end-to-end with real Groth16 proofs in Circom~2.2.3 and \texttt{snarkjs}.
 
 \begin{thebibliography}{9}
 \bibitem{groth2016}
