@@ -6,3 +6,4 @@
 *.r1cs
 *.sym
 *.wasm
+*.tex
